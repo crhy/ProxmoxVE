@@ -25,9 +25,13 @@ hs_domain="${var_headscale_domain:-}"
 
 hs_email=""
 hs_derp_on=0
+hs_tls_internal=0
+[[ "${var_headscale_tls_internal:-}" =~ ^(y|yes|1|true)$ ]] && hs_tls_internal=1
 if [[ -n "$hs_domain" ]]; then
-  hs_email="${var_headscale_acme_email:-}"
-  [[ -n "$hs_email" ]] || read -r -p "${TAB3}Email for Let's Encrypt certificates: " hs_email || true
+  if [[ $hs_tls_internal -eq 0 ]]; then
+    hs_email="${var_headscale_acme_email:-}"
+    [[ -n "$hs_email" ]] || read -r -p "${TAB3}Email for Let's Encrypt certificates: " hs_email || true
+  fi
 
   hs_derp="${var_headscale_derp:-}"
   [[ -n "$hs_derp" ]] || read -r -p "${TAB3}Enable the embedded DERP relay? <y/N> " hs_derp || true
@@ -65,7 +69,10 @@ if [[ -n "$hs_domain" || $hs_admin -eq 1 ]]; then
 
   hs_tls_block=""
   hs_admin_block=""
-  if [[ -n "$hs_email" ]]; then
+  if [[ $hs_tls_internal -eq 1 ]]; then
+    # Test mode: Caddy's own CA, no Let's Encrypt round-trip
+    hs_tls_block="    tls internal"
+  elif [[ -n "$hs_email" ]]; then
     hs_tls_block=$(cat <<EOF
     tls {
         email ${hs_email}

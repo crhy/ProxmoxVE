@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 _cs_boot="${COMMUNITY_SCRIPTS_CORE_DIR:-$(dirname "${BASH_SOURCE[0]}")/../../core}/core/build.func"
+# shellcheck disable=SC1090
 source "$_cs_boot" 2>/dev/null || source <(curl -fsSL "${COMMUNITY_SCRIPTS_CORE_URL:-https://raw.githubusercontent.com/community-scripts/core/main}/core/build.func")
 # Copyright (c) 2021-2026 tteck
 # Author: tteck (tteckster)
@@ -20,6 +21,10 @@ var_tun="${var_tun:-yes}"
 export var_headscale_domain="${var_headscale_domain:-}"
 export var_headscale_acme_email="${var_headscale_acme_email:-}"
 export var_headscale_derp="${var_headscale_derp:-}"
+# Pre-answer the headscale-admin UI prompt; only exported values reach the container
+export var_headscale_admin="${var_headscale_admin:-}"
+# Test-only switch: serve a fake domain over Caddy's internal CA, skipping Let's Encrypt
+export var_headscale_tls_internal="${var_headscale_tls_internal:-}"
 
 header_info "$APP"
 variables
