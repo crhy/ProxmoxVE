@@ -17,6 +17,10 @@ var_arm64="${var_arm64:-yes}"
 var_unprivileged="${var_unprivileged:-1}"
 var_tun="${var_tun:-yes}"
 
+export var_headscale_domain="${var_headscale_domain:-}"
+export var_headscale_acme_email="${var_headscale_acme_email:-}"
+export var_headscale_derp="${var_headscale_derp:-}"
+
 header_info "$APP"
 variables
 color
@@ -39,8 +43,12 @@ function update_script() {
     systemctl stop headscale
     msg_ok "Stopped Service"
 
+    create_backup /etc/headscale/config.yaml /etc/caddy/Caddyfile
+
     fetch_and_deploy_gh_release "headscale" "juanfont/headscale" "binary"
     fetch_and_deploy_gh_release "headscale-admin" "GoodiesHQ/headscale-admin" "prebuild" "latest" "/opt/headscale-admin" "admin.zip"
+
+    restore_backup
 
     msg_info "Starting Service"
     systemctl enable -q --now headscale
@@ -56,5 +64,22 @@ description
 
 msg_ok "Completed successfully!\n"
 echo -e "${CREATING}${GN}${APP} setup has been successfully initialized!${CL}"
-echo -e "${INFO}${YW}Access it using the following URL:${CL}"
-echo -e "${GATEWAY}${BGN}Headscale API: ${IP}/api (no Frontend) | headscale-admin: http://${IP}/admin/${CL}"
+
+hs_join_cmd=$(pct exec "$CTID" -- cat /root/headscale-join.txt 2>/dev/null || true)
+if [[ -n "$hs_join_cmd" ]]; then
+  echo -e "${INFO}${YW}Join a node to the tailnet with the command below (also saved in the container at /root/headscale-join.txt):${CL}"
+  echo -e "${GATEWAY}${BGN}${hs_join_cmd}${CL}"
+fi
+
+if pct exec "$CTID" -- test -d /opt/headscale-admin 2>/dev/null; then
+  hs_admin_url="http://${IP}/admin/"
+  if [[ "$hs_join_cmd" == *"--login-server https://"* ]]; then
+    hs_domain="${hs_join_cmd#*--login-server https://}"
+    hs_admin_url="https://${hs_domain%% *}/admin/"
+  fi
+  echo -e "${INFO}${YW}headscale-admin: ${hs_admin_url}${CL}"
+fi
+
+if [[ "$hs_join_cmd" == *"--login-server https://"* ]]; then
+  echo -e "${INFO}${YW}Forward TCP 443 + TCP 80 (certificate) + UDP 3478 (DERP) to this container.${CL}"
+fi
